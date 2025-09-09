@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Firebase Chat App - Login & Signup</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+    import { getFirestore, doc, setDoc, serverTimestamp, updateDoc } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyDdTYM_SMWNua-vgYzRBEFvwurRuiYGZuo",
+      authDomain: "iptchatapp.firebaseapp.com",
+      databaseURL: "https://iptchatapp-default-rtdb.asia-southeast1.firebasedatabase.app",
+      projectId: "iptchatapp",
+      storageBucket: "iptchatapp.firebasestorage.app",
+      messagingSenderId: "286992013824",
+      appId: "1:286992013824:web:3589c5f30c807921a396e5",
+      measurementId: "G-NWYNM20EGJ"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getFirestore(app);
+
+    async function signup(email, password, displayName) {
+      try {
+        const userCredential = await createUserWithEmailAndPassword(auth, email, password);
+        const uid = userCredential.user.uid;
+        await setDoc(doc(db, 'users', uid), {
+          displayName,
+          email,
+          online: true,
+          lastSeen: serverTimestamp()
+        });
+        alert('Account created! Please log in.');
+      } catch (error) {
+        console.error('Signup error:', error);
+        alert('Signup failed: ' + error.message);
+      }
+    }
+
+    window.onload = () => {
+      const signupForm = document.getElementById('signup-form');
+      const loginForm = document.getElementById('login-form');
+      const toggleToLogin = document.getElementById('toggle-to-login');
+      const toggleToSignup = document.getElementById('toggle-to-signup');
+      const signupMessage = document.getElementById('signup-message');
+      const signupError = document.getElementById('signup-error');
+      const loginError = document.getElementById('login-error');
+
+      // Show login form, hide signup form
+      function showLogin() {
+        signupForm.classList.add('hidden');
+        loginForm.classList.remove('hidden');
+        signupMessage.textContent = '';
+        signupError.textContent = '';
+        loginError.textContent = '';
+      }
+
+      // Show signup form, hide login form
+      function showSignup() {
+        signupForm.classList.remove('hidden');
+        loginForm.classList.add('hidden');
+        signupMessage.textContent = '';
+        signupError.textContent = '';
+        loginError.textContent = '';
+      }
+
+      toggleToLogin.addEventListener('click', (e) => {
+        e.preventDefault();
+        showLogin();
+      });
+
+      toggleToSignup.addEventListener('click', (e) => {
+        e.preventDefault();
+        showSignup();
+      });
+
+      // Handle signup submit
+      signupForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        signupError.textContent = '';
+        signupMessage.textContent = '';
+        const email = document.getElementById('signup-email').value.trim();
+        const password = document.getElementById('signup-password').value.trim();
+        const displayName = document.getElementById('signup-displayName').value.trim();
+
+        if (!email || !password || !displayName) {
+          signupError.textContent = 'Please fill all fields.';
+          return;
+        }
+        await signup(email, password, displayName);
+        signupForm.reset();
+        showLogin();
+      });
+
+      // Handle login submit
+      loginForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        loginError.textContent = '';
+        const email = document.getElementById('login-email').value.trim();
+        const password = document.getElementById('login-password').value.trim();
+
+        if (!email || !password) {
+          loginError.textContent = 'Please enter email and password.';
+          return;
+        }
+        try {
+          const userCredential = await signInWithEmailAndPassword(auth, email, password);
+          // Update online status
+          await updateDoc(doc(db, 'users', userCredential.user.uid), {
+            online: true,
+            lastSeen: serverTimestamp()
+          });
+          // Redirect to home.html
+          window.location.href = 'home.html';
+        } catch (error) {
+          loginError.textContent = error.message;
+        }
+      });
+
+      // Start with signup form visible
+      showSignup();
+    };
+  </script>
+</head>
+<body class="flex items-center justify-center min-h-screen bg-gradient-to-r from-purple-600 to-pink-600">
+  <div class="bg-white p-8 rounded-lg shadow-lg w-full max-w-md">
+    <h1 class="text-3xl font-bold mb-6 text-center text-gray-800">Firebase Chat App</h1>
+
+    <!-- Signup Form -->
+    <form id="signup-form" class="space-y-4">
+      <h2 class="text-xl font-semibold text-gray-700">Create Account</h2>
+      <input id="signup-email" type="email" placeholder="Email" class="w-full border p-3 rounded" required />
+      <input id="signup-password" type="password" placeholder="Password (min 6 chars)" class="w-full border p-3 rounded" required />
+      <input id="signup-displayName" type="text" placeholder="Display Name" class="w-full border p-3 rounded" required />
+      <button type="submit" class="w-full bg-indigo-600 text-white py-3 rounded hover:bg-indigo-700 transition">Create Account</button>
+      <p class="text-sm text-green-600" id="signup-message"></p>
+      <p class="text-sm text-red-600" id="signup-error"></p>
+      <p class="text-center text-gray-600">
+        Already have an account? <a href="#" id="toggle-to-login" class="text-indigo-600 hover:underline">Sign In</a>
+      </p>
+    </form>
+
+    <!-- Login Form -->
+    <form id="login-form" class="space-y-4 hidden">
+      <h2 class="text-xl font-semibold text-gray-700">Sign In</h2>
+      <input id="login-email" type="email" placeholder="Email" class="w-full border p-3 rounded" required />
+      <input id="login-password" type="password" placeholder="Password" class="w-full border p-3 rounded" required />
+      <button type="submit" class="w-full bg-indigo-600 text-white py-3 rounded hover:bg-indigo-700 transition">Sign In</button>
+      <p class="text-sm text-red-600" id="login-error"></p>
+      <p class="text-center text-gray-600">
+        New here? <a href="#" id="toggle-to-signup" class="text-indigo-600 hover:underline">Create an account</a>
+      </p>
+    </form>
+  </div>
+</body>
+</html>

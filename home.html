@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Home - Firebase Chat App</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Firebase SDKs for real-time chat with authentication and Firestore -->
+  <script type="module">
+    // Import and initialize Firebase from CDN
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import { getAuth, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+    import { getFirestore, collection, doc, setDoc, updateDoc, onSnapshot, query, where, orderBy, addDoc, serverTimestamp, getDoc, getDocs } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+    // Firebase config
+    const firebaseConfig = {
+      apiKey: "AIzaSyDdTYM_SMWNua-vgYzRBEFvwurRuiYGZuo",
+      authDomain: "iptchatapp.firebaseapp.com",
+      databaseURL: "https://iptchatapp-default-rtdb.asia-southeast1.firebasedatabase.app",
+      projectId: "iptchatapp",
+      storageBucket: "iptchatapp.firebasestorage.app",
+      messagingSenderId: "286992013824",
+      appId: "1:286992013824:web:3589c5f30c807921a396e5",
+      measurementId: "G-NWYNM20EGJ"
+    };
+
+    // Initialize Firebase app, auth, and Firestore
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getFirestore(app);
+
+    // Make Firebase services and helpers available globally
+    window.auth = auth;
+    window.db = db;
+    window.firebaseHelpers = { createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut, onAuthStateChanged, collection, doc, setDoc, updateDoc, onSnapshot, query, where, orderBy, addDoc, serverTimestamp, getDocs, getDoc };
+  </script>
+  <style>
+    /* Beautiful Custom Styles */
+    body {
+      font-family: 'Inter', system-ui, sans-serif;
+      background: linear-gradient(135deg, #6366f1 0%, #8b5cf6 50%, #ec4899 100%);
+      background-attachment: fixed;
+      min-height: 100vh;
+      animation: fadeInBody 1s ease-in-out;
+    }
+    @keyframes fadeInBody {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+    .container {
+      backdrop-filter: blur(20px);
+      background: rgba(255, 255, 255, 0.1);
+      border-radius: 16px;
+      box-shadow: 0 10px 40px rgba(0, 0, 0, 0.1);
+      animation: slideIn 0.8s ease-out;
+    }
+    @keyframes slideIn {
+      from { transform: translateY(20px); opacity: 0; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+    .card {
+      backdrop-filter: blur(10px);
+      background: rgba(255, 255, 255, 0.95);
+      border-radius: 12px;
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
+      transition: transform 0.2s ease, box-shadow 0.2s ease;
+    }
+    .card:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 12px 48px rgba(0, 0, 0, 0.15);
+    }
+    .btn {
+      border-radius: 8px;
+      font-weight: 600;
+      transition: all 0.3s ease;
+      position: relative;
+      overflow: hidden;
+    }
+    .btn::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: -100%;
+      width: 100%;
+      height: 100%;
+      background: linear-gradient(90deg, rgba(255,255,255,0.1), rgba(255,255,255,0.3));
+      transition: left 0.5s ease;
+    }
+    .btn:hover::before {
+      left: 100%;
+    }
+    .messages {
+      max-height: 450px;
+      overflow-y: auto;
+      padding: 16px;
+      background: rgba(248, 250, 252, 0.9);
+      border-radius: 8px;
+      scrollbar-width: thin;
+      scrollbar-color: #cbd5e1 transparent;
+    }
+    .message {
+      margin-bottom: 12px;
+      padding: 12px 16px;
+      border-radius: 18px;
+      max-width: 75%;
+      animation: messageFade 0.5s ease;
+      position: relative;
+    }
+    @keyframes messageFade {
+      from { opacity: 0; transform: translateX(-10px); }
+      to { opacity: 1; transform: translateX(0); }
+    }
+    .message.sent {
+      background: linear-gradient(135deg, #3b82f6, #1e40af);
+      color: white;
+      align-self: flex-end;
+      margin-left: auto;
+      border-bottom-right-radius: 4px;
+    }
+    .message.received {
+      background: linear-gradient(135deg, #f1f5f9, #e2e8f0);
+      color: #334155;
+      border-bottom-left-radius: 4px;
+    }
+    .user-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: linear-gradient(135deg, #fef7ed, #fef3c7);
+      padding: 12px 16px;
+      margin: 8px 0;
+      border-radius: 12px;
+      transition: all 0.3s ease;
+    }
+    .user-item:hover {
+      background: linear-gradient(135deg, #fde68a, #fbbf24);
+      transform: scale(1.02);
+    }
+    .online {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: #22c55e;
+      box-shadow: 0 0 8px rgba(34, 197, 94, 0.5);
+      animation: pulse 2s infinite;
+    }
+    .offline {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: #94a3b8;
+    }
+    @keyframes pulse {
+      0%, 100% { transform: scale(1); opacity: 1; }
+      50% { transform: scale(1.1); opacity: 0.8; }
+    }
+    .typing-indicator {
+      font-style: italic;
+      color: #64748b;
+      animation: typingPulse 1.5s infinite;
+    }
+    @keyframes typingPulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.5; }
+    }
+    @media (max-width: 600px) {
+      .container { margin: 16px; padding: 16px; }
+      .message { max-width: 90%; }
+    }
+  </style>
+</head>
+<body>
+  <div class="min-h-screen flex items-center justify-center">
+    <div class="container w-full max-w-4xl p-6">
+      <header class="flex justify-between items-center mb-6">
+        <h1 class="text-4xl font-bold text-center text-white drop-shadow-lg">Chat Home</h1>
+        <button id="signout-btn" class="btn bg-red-500 hover:bg-red-600 text-white px-4 py-2">Sign Out</button>
+      </header>
+      
+      <!-- User List Section -->
+      <div id="user-list" class="card mx-auto p-6 mb-6">
+        <h2 class="text-2xl font-semibold mb-4 text-gray-700">Online Users (Chat with Them!)</h2>
+        <ul id="users"></ul>
+        <img src="https://storage.googleapis.com/workspace-0f70711f-8b4e-4d94-86f1-2a93ccde5887/image/4e6e2c40-930b-44b0-86ac-5713239fa413.png" alt="A vibrant illustration of diverse people chatting via smartphones with colorful bubble messages floating around in a global network setting" class="mt-4 rounded-lg shadow-md mx-auto" />
+      </div>
+      
+      <!-- Chat Section -->
+      <div id="chat" class="card mx-auto p-6">
+        <h2 class="text-2xl font-semibold mb-4 text-gray-700">Chatting with: <span id="room-name" class="text-indigo-600">Select a user to start chatting</span></h2>
+        <div id="messages" class="messages flex flex-col"></div>
+        <div class="mt-4 flex gap-2">
+          <input id="message-input" placeholder="Type your message here..." class="flex-grow border border-gray-300 p-3 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition">
+          <button id="send" class="btn bg-gradient-to-r from-indigo-500 to-purple-600 text-white px-6 hover:from-indigo-600 hover:to-purple-700">Send Message</button>
+        </div>
+        <p id="typing-indicator" class="mt-2 typing-indicator hidden">Someone is typing...</p>
+        <img src="https://storage.googleapis.com/workspace-0f70711f-8b4e-4d94-86f1-2a93ccde5887/image/d9013ed4-9dae-4a65-8f69-42ce245965dc.png" alt="A sleek dashboard showing real-time messaging interface with user avatars, online indicators, and glowing chat bubbles transitioning smoothly" class="mt-4 rounded-lg shadow-md mx-auto hidden" id="chat-background" />
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // Global variables for app state
+    let currentUser = null;
+    let currentRoomId = null;
+    let typingTimer = null;
+    let messagesUnsub = null;
+    let typingUnsub = null;
+    let usersUnsub = null;
+
+    // Handle Sign Out
+    document.getElementById('signout-btn').addEventListener('click', async () => {
+      if (!currentUser) return;
+      await window.firebaseHelpers.updateDoc(window.firebaseHelpers.doc(window.db, 'users', currentUser.uid), {
+        online: false,
+        lastSeen: window.firebaseHelpers.serverTimestamp()
+      });
+      await window.firebaseHelpers.signOut(window.auth);
+      window.location.href = 'index.html'; // Redirect back to login
+    });
+
+    // Auth State Listener
+    window.firebaseHelpers.onAuthStateChanged(window.auth, async (user) => {
+      if (user) {
+        currentUser = user;
+        // Show chat UI and hide auth
+        document.getElementById('user-list').classList.remove('hidden');
+        document.getElementById('chat').classList.remove('hidden');
+        document.getElementById('chat-background').classList.remove('hidden');
+        loadUsers();
+        listenToTyping();
+      } else {
+        // User not authenticated, redirect to login
+        window.location.href = 'index.html';
+      }
+    });
+
+    // Load User List
+    function loadUsers() {
+      const usersRef = window.firebaseHelpers.collection(window.db, 'users');
+      usersUnsub = window.firebaseHelpers.onSnapshot(usersRef, (snapshot) => {
+        const usersList = document.getElementById('users');
+        usersList.innerHTML = '';
+        snapshot.docs.forEach(doc => {
+          if (doc.id === currentUser.uid) return; // Exclude self
+          const data = doc.data();
+          const li = document.createElement('li');
+          li.className = 'user-item';
+          li.innerHTML = `
+            <div class="flex items-center">
+              <img src="https://storage.googleapis.com/workspace-0f70711f-8b4e-4d94-86f1-2a93ccde5887/image/386e71ef-e03f-4e78-8a69-f9cd466657da.png" alt="Profile avatar for ${data.displayName}, showing a circular placeholder with initials in blue gradient" class="rounded-full mr-3" />
+              <span class="font-medium">${data.displayName}</span>
+            </div>
+            <div class="flex items-center">
+              <div class="${data.online ? 'online' : 'offline'} mr-3"></div>
+              <button onclick="startChat('${doc.id}')" class="btn bg-gradient-to-r from-pink-500 to-violet-500 text-white px-4 py-2 hover:from-pink-600 hover:to-violet-600">Start Chat</button>
+            </div>
+          `;
+          usersList.appendChild(li);
+        });
+      });
+    }
+
+    // Start or Load Chat Room
+    async function startChat(otherUserId) {
+      const roomsRef = window.firebaseHelpers.collection(window.db, 'rooms');
+      const q = window.firebaseHelpers.query(roomsRef, window.firebaseHelpers.where('members', 'in', [[currentUser.uid, otherUserId], [otherUserId, currentUser.uid]]));
+      const querySnapshot = await window.firebaseHelpers.getDocs(q);
+      if (!querySnapshot.empty) {
+        currentRoomId = querySnapshot.docs[0].id;
+      } else {
+        const roomDoc = await window.firebaseHelpers.addDoc(roomsRef, {
+          members: [currentUser.uid, otherUserId],
+          createdAt: window.firebaseHelpers.serverTimestamp()
+        });
+        currentRoomId = roomDoc.id;
+      }
+      await loadRoomName();
+      loadMessages();
+    }
+
+    async function loadRoomName() {
+      const roomDoc = await window.firebaseHelpers.getDoc(window.firebaseHelpers.doc(window.db, 'rooms', currentRoomId));
+      const members = roomDoc.data().members;
+      const names = await Promise.all(members.filter(id => id !== currentUser.uid).map(async id => {
+        const userDoc = await window.firebaseHelpers.getDoc(window.firebaseHelpers.doc(window.db, 'users', id));
+        return userDoc.data().displayName;
+      }));
+      document.getElementById('room-name').textContent = names.join(', ') || 'You';
+    }
+
+    // Load Messages for Current Room
+    function loadMessages() {
+      if (messagesUnsub) messagesUnsub();
+      const messagesRef = window.firebaseHelpers.collection(window.db, 'rooms', currentRoomId, 'messages');
+      const q = window.firebaseHelpers.query(messagesRef, window.firebaseHelpers.orderBy('timestamp'));
+      messagesUnsub = window.firebaseHelpers.onSnapshot(q, async (snapshot) => {
+        const messagesDiv = document.getElementById('messages');
+        messagesDiv.innerHTML = '';
+        snapshot.docs.forEach(async doc => {
+          const data = doc.data();
+          const senderDoc = await window.firebaseHelpers.getDoc(window.firebaseHelpers.doc(window.db, 'users', data.senderId));
+          const senderName = senderDoc.data().displayName;
+          const timestamp = data.timestamp?.toDate().toLocaleTimeString() || '';
+          const messageEl = document.createElement('div');
+          messageEl.className = `message ${data.senderId === currentUser.uid ? 'sent' : 'received'}`;
+          messageEl.innerHTML = `
+            <strong>${senderName}</strong><br>${data.text}<br>
+            <small class="text-xs opacity-75">${timestamp}</small>
+          `;
+          messagesDiv.appendChild(messageEl);
+        });
+        messagesDiv.scrollTop = messagesDiv.scrollHeight;
+      });
+    }
+
+    // Handle Send Message
+    document.getElementById('send').addEventListener('click', async () => {
+      const text = document.getElementById('message-input').value.trim();
+      if (text && currentRoomId) {
+        await window.firebaseHelpers.addDoc(window.firebaseHelpers.collection(window.db, 'rooms', currentRoomId, 'messages'), {
+          senderId: currentUser.uid,
+          text,
+          timestamp: window.firebaseHelpers.serverTimestamp(),
+          type: 'text'
+        });
+        document.getElementById('message-input').value = '';
+        stopTyping();
+      } else {
+        alert('Select a chat room and type a message');
+      }
+    });
+
+    // Typing Indicator Logic
+    document.getElementById('message-input').addEventListener('input', () => {
+      if (!currentRoomId) return;
+      clearTimeout(typingTimer);
+      updateTyping(true);
+      typingTimer = setTimeout(stopTyping, 3000);
+    });
+
+    async function updateTyping(isTyping) {
+      await window.firebaseHelpers.updateDoc(window.firebaseHelpers.doc(window.db, 'users', currentUser.uid), {
+        typingInRoom: isTyping ? currentRoomId : null
+      });
+    }
+
+    function stopTyping() {
+      clearTimeout(typingTimer);
+      updateTyping(false);
+    }
+
+    // Listen for Typing Indicators
+    function listenToTyping() {
+      const usersRef = window.firebaseHelpers.collection(window.db, 'users');
+      typingUnsub = window.firebaseHelpers.onSnapshot(usersRef, (snapshot) => {
+        if (!currentRoomId) return;
+        let isSomeoneTyping = false;
+        snapshot.docs.forEach(doc => {
+          const data = doc.data();
+          if (data.typingInRoom === currentRoomId && doc.id !== currentUser.uid) {
+            document.getElementById('typing-indicator').textContent = `${data.displayName} is typing a message...`;
+            document.getElementById('typing-indicator').classList.remove('hidden');
+            isSomeoneTyping = true;
+          }
+        });
+        if (!isSomeoneTyping) {
+          document.getElementById('typing-indicator').classList.add('hidden');
+        }
+      });
+    }
+
+    // Expose startChat to global scope
+    window.startChat = startChat;
+  </script>
+</body>
+</html>
