@@ -9,7 +9,7 @@
   <script type="module">
     // Import and initialize Firebase from CDN
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-    import { getAuth, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+    import { getAuth, onAuthStateChanged, signOut, createUserWithEmailAndPassword, signInWithEmailAndPassword } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
     import { getFirestore, collection, doc, setDoc, updateDoc, onSnapshot, query, where, orderBy, addDoc, serverTimestamp, getDoc, getDocs } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
     // Firebase config
@@ -33,6 +33,33 @@
     window.auth = auth;
     window.db = db;
     window.firebaseHelpers = { createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut, onAuthStateChanged, collection, doc, setDoc, updateDoc, onSnapshot, query, where, orderBy, addDoc, serverTimestamp, getDocs, getDoc };
+
+    // Handle Sign Out
+window.addEventListener('load', () => {
+  document.getElementById('signout-btn').addEventListener('click', async () => {
+    try {
+      if (window.currentUser) {
+        await window.firebaseHelpers.updateDoc(
+          window.firebaseHelpers.doc(window.db, 'users', window.currentUser.uid),
+          {
+            online: false,
+            lastSeen: window.firebaseHelpers.serverTimestamp()
+          }
+        );
+      }
+
+      // Always attempt sign out
+      await window.firebaseHelpers.signOut(window.auth);
+
+      console.log("Signed out, redirecting...");
+      window.location.href = '/index.html'; // <-- absolute path safer
+    } catch (error) {
+      console.error('Sign out error:', error);
+      alert('Sign out failed: ' + error.message);
+    }
+  });
+});
+
   </script>
   <style>
     /* Beautiful Custom Styles */
@@ -207,21 +234,11 @@
     let typingUnsub = null;
     let usersUnsub = null;
 
-    // Handle Sign Out
-    document.getElementById('signout-btn').addEventListener('click', async () => {
-      if (!currentUser) return;
-      await window.firebaseHelpers.updateDoc(window.firebaseHelpers.doc(window.db, 'users', currentUser.uid), {
-        online: false,
-        lastSeen: window.firebaseHelpers.serverTimestamp()
-      });
-      await window.firebaseHelpers.signOut(window.auth);
-      window.location.href = 'index.html'; // Redirect back to login
-    });
-
     // Auth State Listener
     window.firebaseHelpers.onAuthStateChanged(window.auth, async (user) => {
       if (user) {
         currentUser = user;
+        window.currentUser = user;
         // Show chat UI and hide auth
         document.getElementById('user-list').classList.remove('hidden');
         document.getElementById('chat').classList.remove('hidden');

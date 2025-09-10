@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Sign Up - Firebase Chat App</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Firebase SDKs -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import { getAuth, createUserWithEmailAndPassword } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+    import { getFirestore, doc, setDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyDdTYM_SMWNua-vgYzRBEFvwurRuiYGZuo",
+      authDomain: "iptchatapp.firebaseapp.com",
+      databaseURL: "https://iptchatapp-default-rtdb.asia-southeast1.firebasedatabase.app",
+      projectId: "iptchatapp",
+      storageBucket: "iptchatapp.firebasestorage.app",
+      messagingSenderId: "286992013824",
+      appId: "1:286992013824:web:3589c5f30c807921a396e5",
+      measurementId: "G-NWYNM20EGJ"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getFirestore(app);
+
+    window.firebaseHelpers = { auth, db, doc, setDoc, serverTimestamp, createUserWithEmailAndPassword };
+  </script>
+  <style>
+    body {
+      background: linear-gradient(135deg, #6366f1 0%, #8b5cf6 50%, #ec4899 100%);
+      min-height: 100vh;
+    }
+  </style>
+</head>
+<body class="flex items-center justify-center min-h-screen">
+  <div class="bg-white p-8 rounded-lg shadow-lg w-full max-w-md">
+    <h2 class="text-2xl font-bold mb-6 text-center">Sign Up for Firebase Chat</h2>
+    <input id="email" type="email" placeholder="Email" class="w-full border p-3 rounded mb-4 focus:ring-2 focus:ring-indigo-500" />
+    <input id="password" type="password" placeholder="Password (min 6 chars)" class="w-full border p-3 rounded mb-4 focus:ring-2 focus:ring-indigo-500" />
+    <input id="displayName" type="text" placeholder="Display Name" class="w-full border p-3 rounded mb-4 focus:ring-2 focus:ring-indigo-500" />
+    <button id="signup-btn" class="w-full bg-green-500 hover:bg-green-600 text-white py-3 rounded font-semibold">Create Account</button>
+    <p id="error-msg" class="text-red-500 mt-4 text-center hidden"></p>
+    <p class="mt-4 text-center">
+      <a href="login.html" class="text-indigo-600 hover:underline">Already have an account? Sign In</a>
+    </p>
+  </div>
+
+  <script>
+    const { doc, setDoc, serverTimestamp, createUserWithEmailAndPassword } = window.firebaseHelpers;
+    const signupBtn = document.getElementById('signup-btn');
+    const errorMsg = document.getElementById('error-msg');
+
+    signupBtn.addEventListener('click', async () => {
+      errorMsg.classList.add('hidden');
+      const email = document.getElementById('email').value.trim();
+      const password = document.getElementById('password').value.trim();
+      const displayName = document.getElementById('displayName').value.trim();
+      if (!email || !password || !displayName) {
+        errorMsg.textContent = 'Please fill all fields.';
+        errorMsg.classList.remove('hidden');
+        return;
+      }
+      try {
+        const userCredential = await createUserWithEmailAndPassword(window.firebaseHelpers.auth, email, password);
+        await setDoc(doc(window.firebaseHelpers.db, 'users', userCredential.user.uid), {
+          displayName,
+          email,
+          online: true,
+          lastSeen: serverTimestamp()
+        });
+        alert('Account created! Redirecting to chat...');
+        window.location.href = 'index.html';
+      } catch (e) {
+        errorMsg.textContent = e.message;
+        errorMsg.classList.remove('hidden');
+      }
+    });
+  </script>
+</body>
+</html>

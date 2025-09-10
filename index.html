@@ -7,7 +7,7 @@
   <script src="https://cdn.tailwindcss.com"></script>
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-    import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+    import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
     import { getFirestore, doc, setDoc, serverTimestamp, updateDoc } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
     const firebaseConfig = {
@@ -45,6 +45,7 @@
     window.onload = () => {
       const signupForm = document.getElementById('signup-form');
       const loginForm = document.getElementById('login-form');
+      const signedInDiv = document.getElementById('signed-in');
       const toggleToLogin = document.getElementById('toggle-to-login');
       const toggleToSignup = document.getElementById('toggle-to-signup');
       const signupMessage = document.getElementById('signup-message');
@@ -55,6 +56,7 @@
       function showLogin() {
         signupForm.classList.add('hidden');
         loginForm.classList.remove('hidden');
+        signedInDiv.classList.add('hidden');
         signupMessage.textContent = '';
         signupError.textContent = '';
         loginError.textContent = '';
@@ -64,9 +66,18 @@
       function showSignup() {
         signupForm.classList.remove('hidden');
         loginForm.classList.add('hidden');
+        signedInDiv.classList.add('hidden');
         signupMessage.textContent = '';
         signupError.textContent = '';
         loginError.textContent = '';
+      }
+
+      // Show signed in UI
+      function showSignedIn(user) {
+        signupForm.classList.add('hidden');
+        loginForm.classList.add('hidden');
+        signedInDiv.classList.remove('hidden');
+        document.getElementById('user-display').textContent = user.displayName || user.email;
       }
 
       toggleToLogin.addEventListener('click', (e) => {
@@ -122,8 +133,29 @@
         }
       });
 
-      // Start with signup form visible
-      showSignup();
+      // Handle sign out
+      document.getElementById('signout-btn-index').addEventListener('click', async () => {
+        try {
+          await updateDoc(doc(db, 'users', auth.currentUser.uid), {
+            online: false,
+            lastSeen: serverTimestamp()
+          });
+          await signOut(auth);
+          showSignup();
+        } catch (error) {
+          console.error('Sign out error:', error);
+          alert('Sign out failed: ' + error.message);
+        }
+      });
+
+      // Auth state listener
+      onAuthStateChanged(auth, (user) => {
+        if (user) {
+          showSignedIn(user);
+        } else {
+          showSignup();
+        }
+      });
     };
   </script>
 </head>
@@ -156,6 +188,13 @@
         New here? <a href="#" id="toggle-to-signup" class="text-indigo-600 hover:underline">Create an account</a>
       </p>
     </form>
+
+    <!-- Signed In Section -->
+    <div id="signed-in" class="space-y-4 hidden">
+      <h2 class="text-xl font-semibold text-gray-700">Welcome back, <span id="user-display"></span>!</h2>
+      <p class="text-gray-600">You are already signed in.</p>
+      <button id="signout-btn-index" class="w-full bg-red-500 text-white py-3 rounded hover:bg-red-600 transition">Sign Out</button>
+    </div>
   </div>
 </body>
 </html>
